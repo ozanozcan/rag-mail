@@ -8,3 +8,9 @@ dependencies = []
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+# Dead-code check only, run on staged .py files by the pre-commit hook. The strict rule stays
+# off: it flags isinstance guards on input we keep on purpose.
+[tool.ty.rules]
+all = "ignore"
+redundant-condition = "error"

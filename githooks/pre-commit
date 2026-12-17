@@ -1,2 +1,23 @@
 #!/bin/sh
-exec python3 scripts/check_no_private_data.py --staged
+python3 scripts/check_no_private_data.py --staged || exit 1
+
+# Dead-code check: ty's redundant-condition rule on staged .py files (rules in pyproject.toml).
+# No uv warns and allows; exit 1 is a finding, any other failure warns and allows.
+if command -v uv >/dev/null 2>&1; then
+    set --
+    while IFS= read -r f; do [ -n "$f" ] && set -- "$@" "$f"; done <<EOF
+$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- '*.py')
+EOF
+    if [ $# -gt 0 ]; then
+        uv tool run --quiet ty@1.5.0 check --output-format concise -- "$@"
+        rc=$?
+        if [ "$rc" -eq 1 ]; then
+            echo "pre-commit: commit refused, ty found dead code (lines above); fix it, or add '# ty: ignore[redundant-condition]' with a why" >&2
+            exit 1
+        elif [ "$rc" -ne 0 ]; then
+            echo "pre-commit: ty could not run (exit $rc) — skipped" >&2
+        fi
+    fi
+else
+    echo "pre-commit: uv not installed — ty skipped" >&2
+fi
